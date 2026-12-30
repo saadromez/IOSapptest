@@ -1,0 +1,56 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          sudo xcode-select -s $(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)/Contents/Developer
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app (.app)
+        env:
+          ESMS_API_KEY: ${{ secrets.ESMS_API_KEY }}
+        run: |
+          xcodebuild \
+            -project LunatechSMS.xcodeproj \
+            -scheme LunatechSMS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ESMS_API_KEY="${ESMS_API_KEY:-}" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/LunatechSMS.app Payload/
+          zip -r LunatechSMS.ipa Payload
+          ls -lh LunatechSMS.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LunatechSMS-iOS-IPA
+          path: LunatechSMS.ipa
+          retention-days: 30
