@@ -62,11 +62,16 @@ struct GitHubSyncService {
         return fallback.date(from: value)
     }
 
+    private enum SHAFetchResult {
+        case sha(String?)
+        case failure(SyncResult)
+    }
+
     private func fetchCurrentSHA(
         repo: String,
         branch: String,
         token: String
-    ) async -> Result<String?, SyncResult> {
+    ) async -> SHAFetchResult {
         let cacheBust = Int(Date().timeIntervalSince1970 * 1000)
         let urlString = "https://api.github.com/repos/\(repo)/contents/\(Self.filePath)?ref=\(branch)&_t=\(cacheBust)"
         guard let getURL = URL(string: urlString) else {
@@ -90,11 +95,11 @@ struct GitHubSyncService {
 
             if http.statusCode == 200 {
                 if let contentResp = try? JSONDecoder().decode(GitHubContentResponse.self, from: data) {
-                    return .success(contentResp.sha)
+                    return .sha(contentResp.sha)
                 }
                 return .failure(SyncResult(isSuccess: false, message: "Could not read remote file SHA."))
             } else if http.statusCode == 404 {
-                return .success(nil)
+                return .sha(nil)
             } else if http.statusCode == 401 || http.statusCode == 403 {
                 return .failure(SyncResult(
                     isSuccess: false,
@@ -162,7 +167,7 @@ struct GitHubSyncService {
             let shaResult = await fetchCurrentSHA(repo: cleanRepo, branch: branch, token: cleanToken)
             let currentSHA: String?
             switch shaResult {
-            case .success(let sha):
+            case .sha(let sha):
                 currentSHA = sha
             case .failure(let err):
                 return err
