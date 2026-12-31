@@ -1,4 +1,19 @@
 {
-  "updatedAt": "2026-12-31T00:00:00Z",
-  "reminders": []
+  "reminders" : [
+    {
+      "id" : "FC887FBA-7F80-4921-8E90-6F68266F9A75",
+      "isEnabled" : false,
+      "lastSentDateISO" : "2026-12-30T10:52:12.711Z",
+      "message" : "මේ රිමයින්ඩ බලන වෙලාවයි",
+      "recipients" : [
+        "0704240395"
+      ],
+      "recurrence" : "once",
+      "scheduledDateISO" : "2026-12-30T10:52:00.000Z",
+      "sendCount" : 1,
+      "senderMask" : "VcareINVEST",
+      "title" : "SMS to 0704240395"
+    }
+  ],
+  "updatedAt" : "2026-12-31T07:01:10.031Z"
 }
