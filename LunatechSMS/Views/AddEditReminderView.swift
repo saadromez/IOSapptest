@@ -15,6 +15,7 @@ struct AddEditReminderView: View {
     @State private var isEnabled: Bool
     @State private var showError = false
     @State private var errorMessage = ""
+    @State private var showContactPicker = false
 
     init(
         existingReminder: SMSReminder? = nil,
@@ -70,8 +71,15 @@ struct AddEditReminderView: View {
                     HStack {
                         Text("Recipient Numbers")
                         Spacer()
+                        Button {
+                            showContactPicker = true
+                        } label: {
+                            Label("Contacts", systemImage: "person.2.fill")
+                                .font(.caption.weight(.semibold))
+                                .textCase(nil)
+                        }
                         if recipientCount > 0 {
-                            Text("\(recipientCount) valid")
+                            Text("• \(recipientCount)")
                                 .font(.caption)
                                 .foregroundColor(.lunatechBlue)
                         }
@@ -109,9 +117,9 @@ struct AddEditReminderView: View {
 
                 Section {
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "info.circle.fill")
+                        Image(systemName: "icloud.and.arrow.up.fill")
                             .foregroundColor(.lunatechBlue)
-                        Text("At the scheduled time, your iPhone triggers an alert with a \"Send SMS Now\" action. Opening the app or tapping the alert automatically sends the SMS via Dialog e-SMS and advances repeating schedules.")
+                        Text("For automatic hands-free sending even when your iPhone is locked or turned off, enable Cloud Auto-Send in Settings. Reminders automatically sync to GitHub Actions, which runs every 5 minutes and sends due SMS via Dialog e-SMS.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -132,6 +140,16 @@ struct AddEditReminderView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage)
+            }
+            .sheet(isPresented: $showContactPicker) {
+                ContactPickerSheet { selected in
+                    let existing = SMSAPIService.parseRecipients(from: recipientsRaw)
+                    var merged = existing
+                    for contact in selected where !merged.contains(contact.normalizedPhone) {
+                        merged.append(contact.normalizedPhone)
+                    }
+                    recipientsRaw = merged.joined(separator: ", ")
+                }
             }
         }
     }

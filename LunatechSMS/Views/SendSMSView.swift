@@ -13,6 +13,8 @@ struct SendSMSView: View {
     @State private var showValidationAlert = false
     @State private var validationMessage = ""
     @State private var showScheduleSheet = false
+    @State private var showContactPicker = false
+    @State private var showSaveContactSheet = false
 
     private var parsedCount: Int {
         SMSAPIService.parseRecipients(from: recipientsInput).count
@@ -82,6 +84,35 @@ struct SendSMSView: View {
                             Text("Separate multiple numbers with commas (e.g. 71XXXXXXX, 77XXXXXXX).")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+
+                            HStack(spacing: 10) {
+                                Button {
+                                    showContactPicker = true
+                                } label: {
+                                    Label("Pick Contacts", systemImage: "person.2.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Color.lunatechBlue.opacity(0.12))
+                                        .foregroundColor(.lunatechBlue)
+                                        .clipShape(Capsule())
+                                }
+
+                                if parsedCount == 1 {
+                                    Button {
+                                        showSaveContactSheet = true
+                                    } label: {
+                                        Label("Save Contact", systemImage: "person.badge.plus")
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(Color.green.opacity(0.14))
+                                            .foregroundColor(.lunatechSuccess)
+                                            .clipShape(Capsule())
+                                    }
+                                }
+                                Spacer()
+                            }
                         }
 
                         // Message Content
@@ -184,6 +215,22 @@ struct SendSMSView: View {
                 ) { newReminder in
                     store.addReminder(newReminder)
                     onScheduled?()
+                }
+            }
+            .sheet(isPresented: $showContactPicker) {
+                ContactPickerSheet { selected in
+                    let existing = SMSAPIService.parseRecipients(from: recipientsInput)
+                    var merged = existing
+                    for contact in selected where !merged.contains(contact.normalizedPhone) {
+                        merged.append(contact.normalizedPhone)
+                    }
+                    recipientsInput = merged.joined(separator: ", ")
+                }
+            }
+            .sheet(isPresented: $showSaveContactSheet) {
+                let firstNumber = SMSAPIService.parseRecipients(from: recipientsInput).first ?? ""
+                AddEditContactView(initialPhone: firstNumber) { newContact in
+                    store.addContact(newContact)
                 }
             }
         }

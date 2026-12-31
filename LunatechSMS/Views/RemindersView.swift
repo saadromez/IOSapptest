@@ -13,6 +13,41 @@ struct RemindersView: View {
                     emptyState
                 } else {
                     List {
+                        Section {
+                            HStack(spacing: 10) {
+                                Image(systemName: store.isCloudSyncReady
+                                      ? "icloud.fill"
+                                      : "icloud.slash")
+                                    .foregroundColor(store.isCloudSyncReady ? .lunatechSuccess : .orange)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(store.isCloudSyncReady
+                                         ? "Cloud Auto-Send Active"
+                                         : "Cloud Auto-Send Off")
+                                        .font(.caption.weight(.bold))
+                                    Text(store.isCloudSyncReady
+                                         ? store.cloudSyncStatus
+                                         : "Configure GitHub Token in Settings to auto-send while phone is locked.")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if store.isCloudSyncReady {
+                                    Button {
+                                        Task { await store.syncRemindersToCloud() }
+                                    } label: {
+                                        if store.isSyncingCloud {
+                                            ProgressView().scaleEffect(0.8)
+                                        } else {
+                                            Image(systemName: "arrow.triangle.2.circlepath")
+                                                .font(.subheadline.weight(.semibold))
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(store.isSyncingCloud)
+                                }
+                            }
+                        }
+
                         if let banner = store.lastDispatchBanner {
                             Section {
                                 HStack {

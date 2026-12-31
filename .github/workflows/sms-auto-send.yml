@@ -1,0 +1,38 @@
+name: Cloud Auto-Send SMS
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  send-due-sms:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check and send due SMS reminders
+        env:
+          ESMS_API_KEY: ${{ secrets.ESMS_API_KEY }}
+        run: python scripts/send_due_sms.py
+
+      - name: Commit updated reminder schedule if changed
+        run: |
+          if ! git diff --quiet scheduled_reminders.json; then
+            git config user.name "lunatech-sms-bot"
+            git config user.email "actions@github.com"
+            git add scheduled_reminders.json
+            git commit -m "Update scheduled SMS status [skip ci]"
+            git push
+          else
+            echo "No reminder status changes to commit."
+          fi

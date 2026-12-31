@@ -28,17 +28,23 @@ struct ContentView: View {
                 .badge(store.dueCount > 0 ? store.dueCount : 0)
                 .tag(1)
 
+            ContactsView()
+                .tabItem {
+                    Label("Contacts", systemImage: "person.2.fill")
+                }
+                .tag(2)
+
             LogsView()
                 .tabItem {
                     Label("Logs", systemImage: "list.bullet.rectangle.portrait")
                 }
-                .tag(2)
+                .tag(3)
 
             SettingsView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
-                .tag(3)
+                .tag(4)
         }
         .tint(.lunatechBlue)
     }

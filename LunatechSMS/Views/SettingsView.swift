@@ -7,6 +7,13 @@ struct SettingsView: View {
     @State private var senderMaskDraft = ""
     @State private var revealKey = false
     @State private var savedBanner = false
+
+    @State private var githubRepoDraft = ""
+    @State private var githubTokenDraft = ""
+    @State private var cloudEnabledDraft = true
+    @State private var revealGitHubToken = false
+    @State private var cloudSavedBanner = false
+
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
 
     var body: some View {
@@ -55,10 +62,79 @@ struct SettingsView: View {
                 } header: {
                     Text("Dialog e-SMS API")
                 } footer: {
-                    Text("Your API key is stored securely in the iOS Keychain and never pushed to GitHub. You can also set the ESMS_API_KEY secret in GitHub Actions to pre-fill it at build time.")
+                    Text("Your API key is stored securely in the iOS Keychain and never pushed to GitHub. Also add ESMS_API_KEY in GitHub Secrets for Cloud Auto-Send.")
                 }
 
-                Section("Automation & Notifications") {
+                Section {
+                    Toggle("Enable Cloud Auto-Send", isOn: $cloudEnabledDraft)
+
+                    TextField("GitHub Repo (owner/repo)", text: $githubRepoDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(.footnote, design: .monospaced))
+
+                    HStack {
+                        if revealGitHubToken {
+                            TextField("GitHub Personal Access Token", text: $githubTokenDraft)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .font(.system(.footnote, design: .monospaced))
+                        } else {
+                            SecureField("GitHub Personal Access Token", text: $githubTokenDraft)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+                        Button {
+                            revealGitHubToken.toggle()
+                        } label: {
+                            Image(systemName: revealGitHubToken ? "eye.slash" : "eye")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        store.updateCloudSettings(
+                            repo: githubRepoDraft,
+                            token: githubTokenDraft,
+                            enabled: cloudEnabledDraft
+                        )
+                        cloudSavedBanner = true
+                        Task {
+                            if store.isCloudSyncReady {
+                                await store.syncRemindersToCloud()
+                            }
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            cloudSavedBanner = false
+                        }
+                    } label: {
+                        HStack {
+                            if store.isSyncingCloud {
+                                ProgressView()
+                            } else {
+                                Image(systemName: cloudSavedBanner ? "checkmark.circle.fill" : "icloud.and.arrow.up")
+                            }
+                            Text(cloudSavedBanner ? "Saved & Syncing" : "Save & Sync to Cloud")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(store.isSyncingCloud)
+
+                    HStack {
+                        Text("Status")
+                        Spacer()
+                        Text(store.cloudSyncStatus)
+                            .font(.caption)
+                            .foregroundColor(store.isCloudSyncReady ? .lunatechSuccess : .orange)
+                            .multilineTextAlignment(.trailing)
+                    }
+                } header: {
+                    Text("Cloud Auto-Send (Works While Locked)")
+                } footer: {
+                    Text("Apple blocks closed iOS apps from sending SMS on exact timers. Cloud Auto-Send syncs your reminders to scheduled_reminders.json in your GitHub repo. A free GitHub Actions cron job checks every 5 minutes and sends due SMS automatically — even if you forget to check your phone or it is turned off.\n\nCreate a fine-grained GitHub token with Contents: Read & write on your repo and paste it above (stored only in iOS Keychain).")
+                }
+
+                Section("Local Alerts & App Behavior") {
                     Toggle("Auto-send due SMS on open", isOn: Binding(
                         get: { store.autoSendDueOnOpen },
                         set: { store.setAutoSendDueOnOpen($0) }
@@ -82,28 +158,17 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("How iOS Scheduling Works") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Apple does not allow apps to run exact background timers silently when closed.")
-                            .font(.subheadline.weight(.semibold))
-                        Text("• When a scheduled reminder's time arrives, this app fires a local notification with a \"Send SMS Now\" button.\n• Tapping the notification, opening the app, or receiving an iOS background refresh automatically dispatches due SMS via Dialog e-SMS.\n• For 100% hands-free firing at an exact minute, you can also create a Time of Day automation in the built-in iOS Shortcuts app using \"Get Contents of URL\".")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                }
-
                 Section("About") {
                     HStack {
                         Text("App")
                         Spacer()
-                        Text("Lunatech Bulk SMS")
+                        Text("VCARE SMS (Lunatech)")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text("1.0.0")
+                        Text("1.1.0")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -112,6 +177,9 @@ struct SettingsView: View {
             .onAppear {
                 apiKeyDraft = store.apiKey
                 senderMaskDraft = store.senderMask
+                githubRepoDraft = store.githubRepo
+                githubTokenDraft = store.githubToken
+                cloudEnabledDraft = store.cloudSyncEnabled
             }
             .task {
                 notificationStatus = await NotificationService.shared.authorizationStatus()
