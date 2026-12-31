@@ -8,7 +8,7 @@
         "0777906208"
       ],
       "recurrence" : "once",
-      "scheduledDateISO" : "2026-12-31T09:17:00.000Z",
+      "scheduledDateISO" : "2026-12-31T08:22:00.000Z",
       "sendCount" : 0,
       "senderMask" : "VcareINVEST",
       "title" : "SMS to 0777906208"
@@ -28,5 +28,5 @@
       "title" : "SMS to 0704240395"
     }
   ],
-  "updatedAt" : "2026-12-31T08:16:32.206Z"
+  "updatedAt" : "2026-12-31T08:21:38.400Z"
 }
