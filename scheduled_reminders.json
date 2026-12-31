@@ -11,8 +11,8 @@
         "0761231928",
         "0764653081"
       ],
-      "recurrence" : "monthly",
-      "scheduledDateISO" : "2026-12-31T10:06:27.847Z",
+      "recurrence" : "once",
+      "scheduledDateISO" : "2026-12-31T18:31:00.000Z",
       "sendCount" : 0,
       "senderMask" : "VcareINVEST",
       "title" : "2027 new year"
@@ -46,5 +46,5 @@
       "title" : "SMS to 0777906208"
     }
   ],
-  "updatedAt" : "2026-12-31T09:06:56.973Z"
+  "updatedAt" : "2026-12-31T09:07:30.031Z"
 }
