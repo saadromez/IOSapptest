@@ -62,6 +62,54 @@ struct GitHubSyncService {
         return fallback.date(from: value)
     }
 
+    private func fetchCurrentSHA(
+        repo: String,
+        branch: String,
+        token: String
+    ) async -> Result<String?, SyncResult> {
+        let cacheBust = Int(Date().timeIntervalSince1970 * 1000)
+        let urlString = "https://api.github.com/repos/\(repo)/contents/\(Self.filePath)?ref=\(branch)&_t=\(cacheBust)"
+        guard let getURL = URL(string: urlString) else {
+            return .failure(SyncResult(isSuccess: false, message: "Invalid GitHub URL."))
+        }
+
+        var getRequest = URLRequest(url: getURL)
+        getRequest.httpMethod = "GET"
+        getRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        getRequest.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        getRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        getRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        getRequest.setValue("LunatechSMS-iOS", forHTTPHeaderField: "User-Agent")
+        getRequest.timeoutInterval = 20
+
+        do {
+            let (data, response) = try await session.data(for: getRequest)
+            guard let http = response as? HTTPURLResponse else {
+                return .failure(SyncResult(isSuccess: false, message: "Invalid response from GitHub."))
+            }
+
+            if http.statusCode == 200 {
+                if let contentResp = try? JSONDecoder().decode(GitHubContentResponse.self, from: data) {
+                    return .success(contentResp.sha)
+                }
+                return .failure(SyncResult(isSuccess: false, message: "Could not read remote file SHA."))
+            } else if http.statusCode == 404 {
+                return .success(nil)
+            } else if http.statusCode == 401 || http.statusCode == 403 {
+                return .failure(SyncResult(
+                    isSuccess: false,
+                    message: "GitHub auth failed (HTTP \(http.statusCode)). Check token has Contents: Read & write."
+                ))
+            } else {
+                let errText = String(data: data, encoding: .utf8) ?? ""
+                let short = errText.count > 120 ? String(errText.prefix(120)) : errText
+                return .failure(SyncResult(isSuccess: false, message: "GitHub GET failed (HTTP \(http.statusCode)): \(short)"))
+            }
+        } catch {
+            return .failure(SyncResult(isSuccess: false, message: "GitHub connection failed: \(error.localizedDescription)"))
+        }
+    }
+
     func pushReminders(
         reminders: [SMSReminder],
         repo: String,
@@ -108,57 +156,57 @@ struct GitHubSyncService {
             return SyncResult(isSuccess: false, message: "Invalid GitHub URL.")
         }
 
-        // 1. Fetch current file SHA if it exists
-        var currentSHA: String?
-        if let getURL = URL(string: "\(urlString)?ref=\(branch)") {
-            var getRequest = URLRequest(url: getURL)
-            getRequest.httpMethod = "GET"
-            getRequest.setValue("Bearer \(cleanToken)", forHTTPHeaderField: "Authorization")
-            getRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            getRequest.setValue("LunatechSMS-iOS", forHTTPHeaderField: "User-Agent")
-            getRequest.timeoutInterval = 20
+        // Retry up to 3 times if GitHub returns 409 Conflict (stale SHA or concurrent write)
+        let maxAttempts = 3
+        for attempt in 1...maxAttempts {
+            let shaResult = await fetchCurrentSHA(repo: cleanRepo, branch: branch, token: cleanToken)
+            let currentSHA: String?
+            switch shaResult {
+            case .success(let sha):
+                currentSHA = sha
+            case .failure(let err):
+                return err
+            }
 
-            if let (data, response) = try? await session.data(for: getRequest),
-               let http = response as? HTTPURLResponse {
-                if http.statusCode == 200,
-                   let contentResp = try? JSONDecoder().decode(GitHubContentResponse.self, from: data) {
-                    currentSHA = contentResp.sha
-                } else if http.statusCode == 401 || http.statusCode == 403 {
-                    return SyncResult(isSuccess: false, message: "GitHub auth failed (HTTP \(http.statusCode)). Check token permissions.")
+            var putRequest = URLRequest(url: url)
+            putRequest.httpMethod = "PUT"
+            putRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            putRequest.setValue("Bearer \(cleanToken)", forHTTPHeaderField: "Authorization")
+            putRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            putRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            putRequest.setValue("LunatechSMS-iOS", forHTTPHeaderField: "User-Agent")
+            putRequest.timeoutInterval = 25
+
+            let body = GitHubUpdateRequest(
+                message: "Sync scheduled SMS reminders from iOS app",
+                content: base64Content,
+                branch: branch,
+                sha: currentSHA
+            )
+            putRequest.httpBody = try? JSONEncoder().encode(body)
+
+            do {
+                let (data, response) = try await session.data(for: putRequest)
+                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if (200...201).contains(statusCode) {
+                    return SyncResult(
+                        isSuccess: true,
+                        message: "Synced \(reminders.count) reminder\(reminders.count == 1 ? "" : "s") to Cloud Auto-Send."
+                    )
+                } else if statusCode == 409 && attempt < maxAttempts {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    continue
+                } else {
+                    let errText = String(data: data, encoding: .utf8) ?? ""
+                    let short = errText.count > 140 ? String(errText.prefix(140)) : errText
+                    return SyncResult(isSuccess: false, message: "Sync failed (HTTP \(statusCode)): \(short)")
                 }
+            } catch {
+                return SyncResult(isSuccess: false, message: "Sync failed: \(error.localizedDescription)")
             }
         }
 
-        // 2. Upload updated scheduled_reminders.json
-        var putRequest = URLRequest(url: url)
-        putRequest.httpMethod = "PUT"
-        putRequest.setValue("Bearer \(cleanToken)", forHTTPHeaderField: "Authorization")
-        putRequest.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        putRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        putRequest.setValue("LunatechSMS-iOS", forHTTPHeaderField: "User-Agent")
-        putRequest.timeoutInterval = 25
-
-        let body = GitHubUpdateRequest(
-            message: "Sync scheduled SMS reminders from iOS app",
-            content: base64Content,
-            branch: branch,
-            sha: currentSHA
-        )
-        putRequest.httpBody = try? JSONEncoder().encode(body)
-
-        do {
-            let (data, response) = try await session.data(for: putRequest)
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if (200...201).contains(statusCode) {
-                return SyncResult(isSuccess: true, message: "Synced \(reminders.count) reminder\(reminders.count == 1 ? "" : "s") to Cloud Auto-Send.")
-            } else {
-                let errText = String(data: data, encoding: .utf8) ?? ""
-                let short = errText.count > 120 ? String(errText.prefix(120)) : errText
-                return SyncResult(isSuccess: false, message: "Sync failed (HTTP \(statusCode)): \(short)")
-            }
-        } catch {
-            return SyncResult(isSuccess: false, message: "Sync failed: \(error.localizedDescription)")
-        }
+        return SyncResult(isSuccess: false, message: "Sync failed after retries (HTTP 409).")
     }
 
     func fetchRemoteReminders(
@@ -170,12 +218,15 @@ struct GitHubSyncService {
         let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanRepo.isEmpty, !cleanToken.isEmpty else { return nil }
 
-        guard let url = URL(string: "https://api.github.com/repos/\(cleanRepo)/contents/\(Self.filePath)?ref=\(branch)") else {
+        let cacheBust = Int(Date().timeIntervalSince1970 * 1000)
+        guard let url = URL(string: "https://api.github.com/repos/\(cleanRepo)/contents/\(Self.filePath)?ref=\(branch)&_t=\(cacheBust)") else {
             return nil
         }
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("Bearer \(cleanToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("LunatechSMS-iOS", forHTTPHeaderField: "User-Agent")
