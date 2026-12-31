@@ -1,23 +1,6 @@
 {
   "reminders" : [
     {
-      "id" : "18A41B9E-2EA9-4566-9A1C-8469F6E28763",
-      "isEnabled" : true,
-      "message" : "Thank you to all of you who kept your trust with Vcare Investment. Warmest wishes from Vcare Investment for a 2027 New Year shining with confidence and growth. Whenever you need strength for your goals, we will be your pillar.\n\nVcare Investment සමඟ විශ්වාසය රැකගෙන ආ ඔබ සැමට ස්තූතියි. විශ්වාසයෙන් හා දියුණුවෙන් බැබළෙන 2027 නව වසරකට Vcare Investment ආයතනය වෙතින් හෘදයාංගම සුබ පැතුම්. ඔබේ ඉලක්ක සඳහා සවියක් අවශ්‍ය විට,  අපි ඔබට ශක්තියක් වන්නෙමු.\n\n                        Vcare Groups\n                    ~We always Care~",
-      "recipients" : [
-        "0776308095",
-        "0770396155",
-        "0774524670",
-        "0761231928",
-        "0764653081"
-      ],
-      "recurrence" : "once",
-      "scheduledDateISO" : "2026-12-31T18:31:00.000Z",
-      "sendCount" : 0,
-      "senderMask" : "VcareINVEST",
-      "title" : "2027 new year"
-    },
-    {
       "id" : "FC887FBA-7F80-4921-8E90-6F68266F9A75",
       "isEnabled" : false,
       "lastSentDateISO" : "2026-12-30T10:52:12.711Z",
@@ -44,7 +27,25 @@
       "sendCount" : 1,
       "senderMask" : "VcareINVEST",
       "title" : "SMS to 0777906208"
+    },
+    {
+      "id" : "18A41B9E-2EA9-4566-9A1C-8469F6E28763",
+      "isEnabled" : false,
+      "lastSentDateISO" : "2026-12-31T19:04:40.628Z",
+      "message" : "Thank you to all of you who kept your trust with Vcare Investment. Warmest wishes from Vcare Investment for a 2027 New Year shining with confidence and growth. Whenever you need strength for your goals, we will be your pillar.\n\nVcare Investment සමඟ විශ්වාසය රැකගෙන ආ ඔබ සැමට ස්තූතියි. විශ්වාසයෙන් හා දියුණුවෙන් බැබළෙන 2027 නව වසරකට Vcare Investment ආයතනය වෙතින් හෘදයාංගම සුබ පැතුම්. ඔබේ ඉලක්ක සඳහා සවියක් අවශ්‍ය විට,  අපි ඔබට ශක්තියක් වන්නෙමු.\n\n                        Vcare Groups\n                    ~We always Care~",
+      "recipients" : [
+        "0776308095",
+        "0770396155",
+        "0774524670",
+        "0761231928",
+        "0764653081"
+      ],
+      "recurrence" : "once",
+      "scheduledDateISO" : "2026-12-31T18:39:00.000Z",
+      "sendCount" : 5,
+      "senderMask" : "VcareINVEST",
+      "title" : "2027 new year"
     }
   ],
-  "updatedAt" : "2026-12-31T09:08:33.756Z"
+  "updatedAt" : "2026-12-31T19:04:40.650Z"
 }
