@@ -1,6 +1,19 @@
 {
   "reminders" : [
     {
+      "id" : "103CBA9B-7DA1-46C9-9ECA-A5A22EE2BFE1",
+      "isEnabled" : true,
+      "message" : "සබාපතිතුමනි ෆුට් සැලඩ් එකක්",
+      "recipients" : [
+        "0777906208"
+      ],
+      "recurrence" : "monthly",
+      "scheduledDateISO" : "2026-12-31T09:17:00.000Z",
+      "sendCount" : 0,
+      "senderMask" : "VcareINVEST",
+      "title" : "SMS to 0777906208"
+    },
+    {
       "id" : "FC887FBA-7F80-4921-8E90-6F68266F9A75",
       "isEnabled" : false,
       "lastSentDateISO" : "2026-12-30T10:52:12.711Z",
@@ -15,5 +28,5 @@
       "title" : "SMS to 0704240395"
     }
   ],
-  "updatedAt" : "2026-12-31T07:01:10.031Z"
+  "updatedAt" : "2026-12-31T08:16:16.809Z"
 }
